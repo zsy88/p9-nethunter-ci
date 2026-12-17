@@ -1,0 +1,2 @@
+# Keep every file byte-exact: patches and the workflow must stay LF on all checkouts.
+* -text

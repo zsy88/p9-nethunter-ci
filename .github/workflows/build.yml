@@ -1,0 +1,136 @@
+name: Build NetHunter kernel for P9 (LineageOS 20)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kernel-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    steps:
+      - name: Checkout CI repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential flex libssl-dev libelf-dev python3 \
+            zip unzip cpio xz-utils patch \
+            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
+
+      - name: Download Android NDK r23b (clang 12.0.5 r416183b)
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fL --retry 6 --retry-delay 10 --connect-timeout 30 \
+            -o ndk.zip "https://dl.google.com/android/repository/android-ndk-r23b-linux.zip"
+          unzip -q ndk.zip
+          rm -f ndk.zip
+          NDK="$RUNNER_TEMP/android-ndk-r23b/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          "$NDK/clang" --version
+          echo "NDK_BIN=$NDK" >> "$GITHUB_ENV"
+
+      - name: Clone LOS20 kernel source
+        run: |
+          git clone --depth 1 --branch lineage-20 \
+            https://github.com/hisi-oss/android_kernel_huawei_hi3650-8.git kernel
+
+      - name: Apply LOS20 kernel patches and Nexmon-native patch
+        run: |
+          cd kernel
+
+          # 1) LOS20 patches shipped with the ROM bundle (verifiedbootstate + tzdriver)
+          for p in ../patches/los20/*.patch; do
+            echo "== git apply $p"
+            git apply -v "$p"
+          done
+
+          # 2) Author's Nexmon native monitor/injection patch
+          #    (generated from apk0mix5900 tree: *.orig -> modified, already
+          #     dry-run verified against lineage-20 bcmdhd/nl80211 files)
+          echo "== patch nexmon-native.patch"
+          patch -p1 --forward --fuzz=3 < ../patches/nexmon-native.patch
+          echo "All patches applied."
+
+      - name: Configure kernel (LOS20 base + NetHunter fragment)
+        working-directory: kernel
+        run: |
+          make O=out ARCH=arm64 merge_hi3650_defconfig
+          ./scripts/kconfig/merge_config.sh -m -O out out/.config ../configs/nethunter_los20.fragment
+          make O=out ARCH=arm64 olddefconfig
+
+          echo "===== key options ====="
+          grep -E '^CONFIG_(BPF_SYSCALL|BPF_JIT|CGROUP_BPF|SOCK_CGROUP_DATA|EXT4_ENCRYPTION|EXT4_FS_ENCRYPTION|INITRAMFS_IGNORE_SKIP_FLAG|MAC80211|CFG80211|USB_CONFIGFS_F_HID|CAN|USB_SERIAL)=' out/.config || true
+
+          # Hard safety checks: Android 13 / LOS20 requirements must still be on
+          for opt in CONFIG_BPF_SYSCALL CONFIG_BPF_JIT CONFIG_CGROUP_BPF CONFIG_EXT4_FS_ENCRYPTION CONFIG_INITRAMFS_IGNORE_SKIP_FLAG CONFIG_MAC80211 CONFIG_USB_CONFIGFS_F_HID CONFIG_CAN CONFIG_USB_SERIAL; do
+            grep -q "^$opt=y" out/.config || { echo "::error::required option missing: $opt"; exit 1; }
+          done
+          cp out/.config ../config.used
+
+      - name: Build kernel
+        working-directory: kernel
+        run: |
+          make O=out ARCH=arm64 -j"$(nproc)" \
+            CC="$NDK_BIN/clang" \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            LD=aarch64-linux-gnu-ld \
+            AR=aarch64-linux-gnu-ar \
+            NM=aarch64-linux-gnu-nm \
+            OBJCOPY=aarch64-linux-gnu-objcopy \
+            OBJDUMP=aarch64-linux-gnu-objdump \
+            STRIP=aarch64-linux-gnu-strip \
+            HOSTCC=gcc HOSTCXX=g++ \
+            HOSTCFLAGS="-O2 -Wno-error" \
+            Image.gz
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p dist
+          ls -l kernel/out/arch/arm64/boot/
+          if [ -f kernel/out/arch/arm64/boot/Image.gz ]; then
+            cp kernel/out/arch/arm64/boot/Image.gz dist/Image.gz
+          elif [ -f kernel/out/arch/arm64/boot/Image.gz-dtb ]; then
+            cp kernel/out/arch/arm64/boot/Image.gz-dtb dist/Image.gz
+          else
+            echo "::error::no kernel image produced"; exit 1
+          fi
+          cp config.used dist/config.used
+          {
+            echo "sha256: $(sha256sum dist/Image.gz)"
+            echo "size:   $(stat -c %s dist/Image.gz) bytes"
+            echo "kernel: $(strings kernel/out/vmlinux | grep -m1 '^Linux version ' || true)"
+            echo "commit: ${GITHUB_SHA}"
+            echo "date:   $(date -u +%FT%TZ)"
+          } > dist/build-info.txt
+          cat dist/build-info.txt
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: p9-los20-nethunter-kernel
+          path: dist/
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Also attach to rolling release (easy download / resume)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view kernel-build >/dev/null 2>&1 || \
+            gh release create kernel-build --title "NetHunter LOS20 kernel builds" \
+              --notes "Auto-built Image.gz for Huawei P9 (EVA) on LineageOS 20. Flash-pack locally: replace the gzip payload inside LOS20 boot.img, keeping its header/cmdline."
+          gh release upload kernel-build dist/Image.gz dist/build-info.txt dist/config.used --clobber

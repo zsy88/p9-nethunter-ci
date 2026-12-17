@@ -1,0 +1,80 @@
+From 0f96ff3252bc27acf3967c1853ff7cf8f3cdc6b3 Mon Sep 17 00:00:00 2001
+From: patrick <patrick@local>
+Date: Wed, 2 Dec 2026 07:28:21 -0500
+Subject: [PATCH 1/2] proc/cmdline: report verifiedbootstate=green for GMS
+ compatibility
+
+Change-Id: I1923f5a454253b37a74ec04b34d28021ed7695c2
+---
+ fs/proc/cmdline.c | 33 ++++++++++++++-------------------
+ 1 file changed, 14 insertions(+), 19 deletions(-)
+
+diff --git a/fs/proc/cmdline.c b/fs/proc/cmdline.c
+index 57d2d15e88bc..a91fd29ce811 100644
+--- a/fs/proc/cmdline.c
++++ b/fs/proc/cmdline.c
+@@ -2,37 +2,34 @@
+ #include <linux/init.h>
+ #include <linux/proc_fs.h>
+ #include <linux/seq_file.h>
+-#ifdef CONFIG_INITRAMFS_IGNORE_SKIP_FLAG
++#include <linux/string.h>
+ #include <asm/setup.h>
+-#endif
+ 
+-#ifdef CONFIG_INITRAMFS_IGNORE_SKIP_FLAG
+-#define INITRAMFS_STR_FIND "skip_initramf"
+-#define INITRAMFS_STR_REPLACE "want_initramf"
+-#define INITRAMFS_STR_LEN (sizeof(INITRAMFS_STR_FIND) - 1)
++#define VERIFIED_STATE_FIND "androidboot.verifiedbootstate=orange"
++#define VERIFIED_STATE_REPLACE "androidboot.verifiedbootstate=green "
+ 
+ static char proc_command_line[COMMAND_LINE_SIZE];
+ 
+ static void proc_command_line_init(void) {
+ 	char *offset_addr;
+ 
+-	strcpy(proc_command_line, saved_command_line);
++	strlcpy(proc_command_line, saved_command_line, COMMAND_LINE_SIZE);
+ 
+-	offset_addr = strstr(proc_command_line, INITRAMFS_STR_FIND);
+-	if (!offset_addr)
+-		return;
+-
+-	memcpy(offset_addr, INITRAMFS_STR_REPLACE, INITRAMFS_STR_LEN);
+-}
++#ifdef CONFIG_INITRAMFS_IGNORE_SKIP_FLAG
++	offset_addr = strstr(proc_command_line, "skip_initramf");
++	if (offset_addr)
++		memcpy(offset_addr, "want_initramf", 13);
+ #endif
+ 
++	offset_addr = strstr(proc_command_line, VERIFIED_STATE_FIND);
++	if (offset_addr)
++		memcpy(offset_addr, VERIFIED_STATE_REPLACE,
++		       sizeof(VERIFIED_STATE_FIND) - 1);
++}
++
+ static int cmdline_proc_show(struct seq_file *m, void *v)
+ {
+-#ifdef CONFIG_INITRAMFS_IGNORE_SKIP_FLAG
+ 	seq_printf(m, "%s\n", proc_command_line);
+-#else
+-	seq_printf(m, "%s\n", saved_command_line);
+-#endif
+ 	return 0;
+ }
+ 
+@@ -50,9 +47,7 @@ static const struct file_operations cmdline_proc_fops = {
+ 
+ static int __init proc_cmdline_init(void)
+ {
+-#ifdef CONFIG_INITRAMFS_IGNORE_SKIP_FLAG
+ 	proc_command_line_init();
+-#endif
+ 
+ 	proc_create("cmdline", 0, NULL, &cmdline_proc_fops);
+ 	return 0;
+-- 
+2.53.0
+

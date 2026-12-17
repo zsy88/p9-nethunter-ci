@@ -1,0 +1,64 @@
+From 2e0d731682c4a2adf82841ee2eeb3df2d20d6642 Mon Sep 17 00:00:00 2001
+From: patrick <patrick@local>
+Date: Wed, 2 Dec 2026 09:05:15 -0500
+Subject: [PATCH 2/2] tzdriver & cmdline: update EVA fingerprint_hash and match
+ uppercase ORANGE
+
+Change-Id: Ieae81fbb0c68e48e6e6e6b885302d22a9eb34fd5
+---
+ drivers/hisi/tzdriver/tc_client_driver.c |  6 +++---
+ fs/proc/cmdline.c                        | 12 +++++++++---
+ 2 files changed, 12 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/hisi/tzdriver/tc_client_driver.c b/drivers/hisi/tzdriver/tc_client_driver.c
+index f9e15f69d627..1229039e2ac0 100644
+--- a/drivers/hisi/tzdriver/tc_client_driver.c
++++ b/drivers/hisi/tzdriver/tc_client_driver.c
+@@ -1860,9 +1860,9 @@ void spoof_hash(char *my_pkname, unsigned char *hash_buf) {
+       0x8E, 0x60, 0xDB, 0x3B, 0xFA, 0x70, 0x4C, 0x06, 0xFA, 0xFD};
+ 
+   unsigned char fingerprint_hash[32] = {
+-      0xE3, 0x04, 0x49, 0x46, 0xA7, 0x65, 0x56, 0xD5, 0xB9, 0xD8, 0x95,
+-      0x75, 0x73, 0xC1, 0x53, 0xE8, 0x50, 0x73, 0x30, 0xBD, 0xA9, 0x6A,
+-      0x34, 0x9C, 0xA0, 0xF8, 0xDA, 0xAC, 0x4D, 0xB0, 0x9C, 0xA4};
++      0xD1, 0x25, 0x84, 0xCA, 0xFC, 0xAA, 0xAC, 0x4B, 0x8A, 0xCC, 0xFB,
++      0xCB, 0x01, 0x04, 0x30, 0x99, 0xCA, 0x5F, 0x7C, 0x16, 0x07, 0x8D,
++      0x08, 0xF2, 0x8C, 0x77, 0x25, 0xC3, 0x75, 0x54, 0x56, 0x09};
+ 
+   if (!strncmp(my_pkname,
+                "/vendor/bin/hw/"
+diff --git a/fs/proc/cmdline.c b/fs/proc/cmdline.c
+index a91fd29ce811..fe62c88a9f33 100644
+--- a/fs/proc/cmdline.c
++++ b/fs/proc/cmdline.c
+@@ -5,7 +5,8 @@
+ #include <linux/string.h>
+ #include <asm/setup.h>
+ 
+-#define VERIFIED_STATE_FIND "androidboot.verifiedbootstate=orange"
++#define VERIFIED_STATE_FIND_LOWER "androidboot.verifiedbootstate=orange"
++#define VERIFIED_STATE_FIND_UPPER "androidboot.verifiedbootstate=ORANGE"
+ #define VERIFIED_STATE_REPLACE "androidboot.verifiedbootstate=green "
+ 
+ static char proc_command_line[COMMAND_LINE_SIZE];
+@@ -21,10 +22,15 @@ static void proc_command_line_init(void) {
+ 		memcpy(offset_addr, "want_initramf", 13);
+ #endif
+ 
+-	offset_addr = strstr(proc_command_line, VERIFIED_STATE_FIND);
++	offset_addr = strstr(proc_command_line, VERIFIED_STATE_FIND_LOWER);
+ 	if (offset_addr)
+ 		memcpy(offset_addr, VERIFIED_STATE_REPLACE,
+-		       sizeof(VERIFIED_STATE_FIND) - 1);
++		       sizeof(VERIFIED_STATE_FIND_LOWER) - 1);
++
++	offset_addr = strstr(proc_command_line, VERIFIED_STATE_FIND_UPPER);
++	if (offset_addr)
++		memcpy(offset_addr, VERIFIED_STATE_REPLACE,
++		       sizeof(VERIFIED_STATE_FIND_UPPER) - 1);
+ }
+ 
+ static int cmdline_proc_show(struct seq_file *m, void *v)
+-- 
+2.53.0
+
