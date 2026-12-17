@@ -13,6 +13,7 @@
 .github/workflows/build.yml          # 云编译流程
 configs/nethunter_los20.fragment     # 叠加在 LOS20 merge_hi3650_defconfig 上的 NetHunter 配置
 patches/nexmon-native.patch          # 作者的内置网卡 monitor/injection 补丁（已验证可套用到 LOS20 树）
+patches/tzdriver-py3.patch           # 华为 TZdriver CFC 代码生成脚本的 Python 3 兼容修复
 patches/los20/0001-verifiedbootstate-green.patch   # LOS20 自带内核补丁
 patches/los20/0002-tzdriver-fingerprint-hash.patch # LOS20 自带内核补丁
 ```
@@ -76,7 +77,9 @@ git push -u origin main
    已在本机对 LOS20 对应源文件做过 dry-run，可干净套用）
 4. 为宿主机交叉工具补别名：`drivers/hisi/tzdriver/Makefile` 硬编码调用
    `aarch64-linux-android-cpp`、`cfc_codegen.py` 用 `python`，CI 把前者链接到
-   `aarch64-linux-gnu-cpp`、后者用 `python-is-python3`；同时以
+   `aarch64-linux-gnu-cpp`、后者用 `python-is-python3`，并用 `patches/tzdriver-py3.patch`
+   把 CFC 代码生成脚本里的 `has_key`/`filter`/`__hash__` 等 Python 2 写法改成 Python 3；
+   同时以
    `merge_hi3650_defconfig` 为底合并 `configs/nethunter_los20.fragment`
    （追加 MAC80211、外置 USB 网卡、USB HID、USB 串口、CAN、SDR 等；
    **保留** LOS20 的 BPF、CGROUP_BPF、EXT4 加密、INITRAMFS_IGNORE_SKIP_FLAG）

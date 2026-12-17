@@ -95,6 +95,8 @@ jobs:
           #     dry-run verified against lineage-20 bcmdhd/nl80211 files)
           echo "== patch nexmon-native.patch"
           patch -p1 --forward --fuzz=3 < ../patches/nexmon-native.patch
+          echo "== patch tzdriver-py3.patch"
+          patch -p1 --forward < ../patches/tzdriver-py3.patch
           echo "All patches applied."
 
       - name: Configure kernel (LOS20 base + NetHunter fragment)

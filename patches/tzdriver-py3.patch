@@ -1,0 +1,97 @@
+--- a/drivers/hisi/tzdriver/cfc_graph.py
++++ b/drivers/hisi/tzdriver/cfc_graph.py
+@@ -55,13 +55,13 @@
+ 
+ 	# add an out state for a given event
+ 	def addOutEdge(self, event, state):
+-		if not self.transMap.has_key(event):
++		if not event in self.transMap:
+ 			self.transMap[event] = set()
+ 		self.transMap[event].add(state)
+ 
+ 	# add a set of out states for a given event
+ 	def addOutEdges(self, event, states):
+-		if not self.transMap.has_key(event):
++		if not event in self.transMap:
+ 			self.transMap[event] = set()
+ 		self.transMap[event] |= states
+ 
+@@ -92,6 +92,11 @@
+ 	def __eq__(self, other):
+ 		return self.idx == other.idx or self.NFAStates == other.NFAStates
+ 
++	# Python 2 objects with __eq__ stayed hashable by identity; Python 3
++	# removes __hash__ unless we restore it explicitly.
++	def __hash__(self):
++		return object.__hash__(self)
++
+ 	# add a NFAState into NFAStateSet, also merge the flags
+ 	# TODO: need a conflict detection method
+ 	def addNFAStateSingle(self, nfaState):
+@@ -115,7 +120,7 @@
+ 	def genNextDFAState(self, event):
+ 		nextDFAState = DFAState()
+ 		for nfaState in self.NFAStates:
+-			if not nfaState.transMap.has_key(event):
++			if not event in nfaState.transMap:
+ 				continue
+ 			for nextNFAState in nfaState.transMap[event]:
+ 				nextDFAState.addNFAState(nextNFAState)
+@@ -159,7 +164,7 @@
+ 
+ 	# add an event in dict and give it a sequential index
+ 	def addEvent(self, flags, value):
+-		if not self.events.has_key(value):
++		if not value in self.events:
+ 			if flags & Event.FLAG_WILDCARD:
+ 				self.events[value] = Event(flags, value, Graph.EVENT_WILDCARD_IDX)
+ 			else:
+@@ -196,7 +201,7 @@
+ 	def completeNFAGraph(self):
+ 		# 1. For GLOBAL events, non-STOP states (without out edge for these events) accepts them as loopback
+ 		for event in filter(lambda x: x.flags & Event.FLAG_GLOBAL != 0, self.events.values()):
+-			for nfaState in filter(lambda x: x.flags & NFAState.FLAG_STOP == 0 and not x.transMap.has_key(event), self.NFAStates.values()):
++			for nfaState in filter(lambda x: x.flags & NFAState.FLAG_STOP == 0 and not event in x.transMap, self.NFAStates.values()):
+ 				nfaState.addOutEdge(event, nfaState)
+ 
+ 		# 2. For RESET events, non-STOP states accept them and go to STATE_STOP_IDX state
+@@ -206,7 +211,7 @@
+ 
+ 		# 3. For WILDCARD events, replace it with all non-RESET events (there should be only 1 WILDCARD event)
+ 		for event in filter(lambda x: x.flags & Event.FLAG_WILDCARD != 0, self.events.values()):
+-			for nfaState in filter(lambda x: x.transMap.has_key(event), self.NFAStates.values()):
++			for nfaState in filter(lambda x: event in x.transMap, self.NFAStates.values()):
+ 				wildcastNextNFAStates = nfaState.transMap.pop(event)
+ 				for otherEvent in self.events.values():
+ 					if otherEvent.flags & (Event.FLAG_RESET | Event.FLAG_WILDCARD) == 0:
+--- a/drivers/hisi/tzdriver/cfc_graphgen.py
++++ b/drivers/hisi/tzdriver/cfc_graphgen.py
+@@ -89,7 +89,7 @@
+ 		return
+ 
+ 	# check if the var is known
+-	if commandPattern != '.' and not context.markers.has_key(commandPattern):
++	if commandPattern != '.' and not commandPattern in context.markers:
+ 		raise Exception('unrecorgnized var: {}'.format(commandPattern))
+ 
+ 	# only ATTRIBUTE_SEND_DATA_START event can reach FLAG_WAIT_DATA state
+@@ -161,7 +161,7 @@
+ 
+ 	start = graph.addNFAState()
+ 	for commandID, commandPattern in context.commandPatterns:
+-		if not finalStates.has_key(commandID):
++		if not commandID in finalStates:
+ 			finalStates[commandID] = graph.addNFAState().setSucceed().setStop().setCMD(int(commandID))
+ 		parseCommandPattern(context, graph, start, finalStates[commandID], commandPattern)
+ 
+--- a/drivers/hisi/tzdriver/cfc_rule_parser.py
++++ b/drivers/hisi/tzdriver/cfc_rule_parser.py
+@@ -61,7 +61,7 @@
+ 	# Var := Symbol[, Attribute]
+ 	def parseMarker(self, s):
+ 		s = s.replace(',', ' ')
+-		tokens = filter(bool, s.split())
++		tokens = list(filter(bool, s.split()))
+ 		if len(tokens) < 3 or len(tokens) > 4:
+ 			raise Exception('Line {}: unexpected tokens numbers {}.'.format(self.lineNum, len(tokens)))
+ 		if tokens[1] != ':=':
