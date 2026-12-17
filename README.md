@@ -5,7 +5,7 @@
 编译出可直接用于 LOS20 的内核 `Image.gz`。
 
 > 你**不需要**上传内核源码、工具链或 ROM：本仓库只有约 20 KB 的文本文件，
-> 约 1 GB 的内核源码和约 700 MB 的 NDK 都由 GitHub 的云端机器在编译时自己下载。
+> 约 1 GB 的内核源码和约 400 MB 的 LineageOS 官方 clang 都由 GitHub 的云端机器在编译时自己下载。
 
 ## 文件说明
 
@@ -77,7 +77,9 @@ git push -u origin main
 4. 以 `merge_hi3650_defconfig` 为底合并 `configs/nethunter_los20.fragment`
    （追加 MAC80211、外置 USB 网卡、USB HID、USB 串口、CAN、SDR 等；
    **保留** LOS20 的 BPF、CGROUP_BPF、EXT4 加密、INITRAMFS_IGNORE_SKIP_FLAG）
-5. 用 Android NDK r23b 的 clang 12.0.5（与 LOS20 官方内核同版本）编译 `Image.gz`
+5. 用 LineageOS 官方 kernel clang `r416183b`（clang 12.0.5，与 LOS20 内核完全同版本）编译 `Image.gz`；
+   不用 NDK r23b，因为它的 clang 在 `-no-integrated-as`（4.4 kbuild 强制加）下会误调宿主机 x86 `as`，
+   在 `scripts/mod/empty.o` 就报 `assembler command failed`
 6. 校验必需配置项，上传 Artifact 并附带写入 Release
 
 ## 注意
