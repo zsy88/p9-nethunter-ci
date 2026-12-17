@@ -27,10 +27,27 @@ jobs:
           sudo apt-get update -y
           sudo apt-get install -y --no-install-recommends \
             bc bison build-essential flex libssl-dev libelf-dev python3 \
+            python-is-python3 cpp-aarch64-linux-gnu \
             zip unzip cpio xz-utils patch \
             gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
           # Optional: AOSP clang 12 sometimes links against libtinfo.so.5
           sudo apt-get install -y --no-install-recommends libtinfo5 || true
+
+      - name: Create Android-style cross tool aliases
+        run: |
+          # drivers/hisi/tzdriver/Makefile hardcodes aarch64-linux-android-cpp
+          # (Huawei's prebuilt GCC prefix), and cfc_codegen.py is called as
+          # `python`. Map both onto the Debian cross tools.
+          CPP_BIN="$(command -v aarch64-linux-gnu-cpp || true)"
+          if [ -z "$CPP_BIN" ]; then
+            CPP_BIN="$(ls /usr/bin/aarch64-linux-gnu-cpp-* 2>/dev/null | head -n 1)"
+          fi
+          test -x "$CPP_BIN"
+          echo "cpp: $CPP_BIN"
+          "$CPP_BIN" --version | head -n 1
+          sudo ln -sf "$CPP_BIN" /usr/local/bin/aarch64-linux-android-cpp
+          aarch64-linux-android-cpp --version | head -n 1
+          python --version
 
       - name: Fetch LineageOS kernel clang r416183b (same compiler LOS20 used)
         run: |
@@ -99,6 +116,7 @@ jobs:
       - name: Build kernel
         working-directory: kernel
         run: |
+          set +e
           make O=out ARCH=arm64 -j"$(nproc)" \
             CC="$CLANG_BIN/clang" \
             CLANG_TRIPLE=aarch64-linux-gnu- \
@@ -111,7 +129,26 @@ jobs:
             STRIP=aarch64-linux-gnu-strip \
             HOSTCC=gcc HOSTCXX=g++ \
             HOSTCFLAGS="-O2 -Wno-error" \
-            Image.gz
+            Image.gz 2>&1 | tee build.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::kernel build failed with exit code $rc"
+            echo "========== first errors from build.log =========="
+            grep -nE "(^|[^[:alnum:]_])error:|Error [0-9]+" build.log | head -n 60 || true
+            echo "========== tail of build.log =========="
+            tail -n 40 build.log
+            exit "$rc"
+          fi
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: kernel/build.log
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Collect artifacts
         run: |

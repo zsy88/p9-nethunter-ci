@@ -74,7 +74,10 @@ git push -u origin main
 3. 打上 `patches/nexmon-native.patch`（从 `apk0mix5900` 仓库的 `*.orig` 与修改版生成，
    覆盖 `bcmdhd` 的 `wl_cfg80211.c/.h`、`dhd_linux.c` 和 `net/wireless/nl80211.c`；
    已在本机对 LOS20 对应源文件做过 dry-run，可干净套用）
-4. 以 `merge_hi3650_defconfig` 为底合并 `configs/nethunter_los20.fragment`
+4. 为宿主机交叉工具补别名：`drivers/hisi/tzdriver/Makefile` 硬编码调用
+   `aarch64-linux-android-cpp`、`cfc_codegen.py` 用 `python`，CI 把前者链接到
+   `aarch64-linux-gnu-cpp`、后者用 `python-is-python3`；同时以
+   `merge_hi3650_defconfig` 为底合并 `configs/nethunter_los20.fragment`
    （追加 MAC80211、外置 USB 网卡、USB HID、USB 串口、CAN、SDR 等；
    **保留** LOS20 的 BPF、CGROUP_BPF、EXT4 加密、INITRAMFS_IGNORE_SKIP_FLAG）
 5. 修正 4.4 kbuild 的 clang `--prefix` 写法（见下），再用 LineageOS 官方 kernel clang
