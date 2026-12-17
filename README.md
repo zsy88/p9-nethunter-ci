@@ -77,10 +77,21 @@ git push -u origin main
 4. 以 `merge_hi3650_defconfig` 为底合并 `configs/nethunter_los20.fragment`
    （追加 MAC80211、外置 USB 网卡、USB HID、USB 串口、CAN、SDR 等；
    **保留** LOS20 的 BPF、CGROUP_BPF、EXT4 加密、INITRAMFS_IGNORE_SKIP_FLAG）
-5. 用 LineageOS 官方 kernel clang `r416183b`（clang 12.0.5，与 LOS20 内核完全同版本）编译 `Image.gz`；
-   不用 NDK r23b，因为它的 clang 在 `-no-integrated-as`（4.4 kbuild 强制加）下会误调宿主机 x86 `as`，
-   在 `scripts/mod/empty.o` 就报 `assembler command failed`
+5. 修正 4.4 kbuild 的 clang `--prefix` 写法（见下），再用 LineageOS 官方 kernel clang
+   `r416183b`（clang 12.0.5，与 LOS20 内核同版本）编译 `Image.gz`
 6. 校验必需配置项，上传 Artifact 并附带写入 Release
+
+### 关于编译器与 4.4 kbuild 的 `--prefix` 修正
+
+- 编译器的选择：用 LineageOS 官方的 `android_prebuilts_clang_kernel_linux-x86_clang-r416183b`
+  （clang 12.0.5），与 LOS20 现役内核同一版本，**不再用 NDK r23b**。
+- 真正的坑：这颗 4.4 内核的 Makefile 里写的是老式 `--prefix=$(GCC_TOOLCHAIN_DIR)`，
+  会得到 `--prefix=/usr/bin/`。clang 11 以后（llvm 3452a0d8）只用 `$(prefix)<tool>`
+  去找 `as`，于是 `-no-integrated-as` 调到宿主机 x86 的 `/usr/bin/as`，报
+  `/usr/bin/as: unrecognized option '-EL'`（脚本里还会顺带出现
+  `CONFIG_CC_STACKPROTECTOR_STRONG ... not supported` 的假警告）。
+  上游 linux 的修复是 `ca9b31f6`：`--prefix=$(GCC_TOOLCHAIN_DIR)$(notdir $(CROSS_COMPILE))`，
+  workflow 在克隆源码后自动把这行 sed 修正。
 
 ## 注意
 

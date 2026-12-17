@@ -35,10 +35,8 @@ jobs:
       - name: Fetch LineageOS kernel clang r416183b (same compiler LOS20 used)
         run: |
           cd "$RUNNER_TEMP"
-          # Official LineageOS 20 kernel compiler (clang 12.0.5, r416183b).
-          # Do NOT use NDK r23b: its clang + -no-integrated-as (forced by the
-          # 4.4 kbuild) falls back to the host x86 assembler and fails on
-          # scripts/mod/empty.o (android/ndk#1569).
+          # Official LineageOS 20 kernel compiler (clang 12.0.5, r416183b),
+          # the exact version LOS20's kernel was built with.
           git clone --depth 1 --branch lineage-20.0 \
             https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b.git clang
           CLANG_BIN="$RUNNER_TEMP/clang/bin"
@@ -49,6 +47,21 @@ jobs:
         run: |
           git clone --depth 1 --branch lineage-20 \
             https://github.com/hisi-oss/android_kernel_huawei_hi3650-8.git kernel
+
+      - name: Fix 4.4 kbuild clang --prefix for clang >= 11
+        working-directory: kernel
+        run: |
+          # This 4.4 tree backports clang support with:
+          #   CLANG_FLAGS += --prefix=$(GCC_TOOLCHAIN_DIR)
+          # which resolves to --prefix=/usr/bin/. Clang 11+ (llvm commit
+          # 3452a0d8) only searches $(prefix)<tool>, so -no-integrated-as picks
+          # host /usr/bin/as and dies on scripts/mod/empty.o with
+          # "/usr/bin/as: unrecognized option '-EL'".
+          # Upstream fix (linux commit ca9b31f6): append the cross prefix.
+          grep -n -- '--prefix=$(GCC_TOOLCHAIN_DIR)' Makefile
+          sed -i 's|--prefix=$(GCC_TOOLCHAIN_DIR)|--prefix=$(GCC_TOOLCHAIN_DIR)$(notdir $(CROSS_COMPILE))|' Makefile
+          grep -n -- '--prefix=' Makefile
+          command -v aarch64-linux-gnu-as aarch64-linux-gnu-elfedit
 
       - name: Apply LOS20 kernel patches and Nexmon-native patch
         run: |
