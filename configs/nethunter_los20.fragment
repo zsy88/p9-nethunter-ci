@@ -1,17 +1,21 @@
 # NetHunter feature fragment for the LineageOS 20 (4.4.23) P9 kernel.
-# It is merged ON TOP of the stock LOS20 merge_hi3650_defconfig, so LOS20
-# options needed by Android 13 (BPF, CGROUP_BPF, EXT4 encryption,
-# INITRAMFS_IGNORE_SKIP_FLAG, dynamic partitions, SELinux, ...) stay intact.
-
-# --- USB gadget: HID keyboard / serial / network for NetHunter ---
-CONFIG_USB_CONFIGFS_F_HID=y
-CONFIG_USB_CONFIGFS_ACM=y
-CONFIG_USB_CONFIGFS_SERIAL=y
-CONFIG_USB_CONFIGFS_ECM=y
-CONFIG_USB_CONFIGFS_ECM_SUBSET=y
-CONFIG_USB_CONFIGFS_EEM=y
-CONFIG_USB_CONFIGFS_OBEX=y
-CONFIG_USB_ACM=y
+# Merged ON TOP of merge_hi3650_defconfig via scripts/kconfig/merge_config.sh.
+#
+# v2 (2026-12-18): keep Wi-Fi monitor support only. Drop USB serial / ACM,
+# CAN, DVB/SDR, NFS, Bluetooth. Rationale:
+#   - stock LOS20 kernel already has CFG80211=y, CFG80211_WEXT=y,
+#     NL80211_TESTMODE=y, WIRELESS_EXT=y, WEXT_PRIV=y, so the built-in
+#     bcm43455 (fullmac) nexmon .so path needs nothing extra here.
+#   - CONFIG_USB_SERIAL* / USB_ACM / USB_F_SERIAL / USB_CONFIGFS_ACM add
+#     generic usb ttys that can steal or renumber the VIA cbp82d modem tty,
+#     matching "modem_power_on failed -> rdr_system_error 0x82000005".
+#   - DVB/media tuner/CAN/NFS/BT are unrelated to monitor mode and add
+#     ~200 config symbols and a lot of kernel image size.
+# Net effect: stay as close to the stock kernel as possible while keeping
+# external USB Wi-Fi adapters working.
+#
+# NOTE: external USB Wi-Fi adapters are softmac, so CONFIG_MAC80211 is
+# required for them; it is NOT used by the built-in bcm43455 adapter.
 
 # --- mac80211 + external USB Wi-Fi adapters (built-in, no .ko install) ---
 CONFIG_MAC80211=y
@@ -22,7 +26,8 @@ CONFIG_MAC80211_RC_MINSTREL_HT=y
 CONFIG_MAC80211_RC_DEFAULT_MINSTREL=y
 CONFIG_MAC80211_RC_DEFAULT="minstrel_ht"
 CONFIG_MAC80211_HAS_RC=y
-# CONFIG_88XXAU is not in the LOS20 tree (driver lives only in author's repo); add later if needed
+
+# Realtek
 CONFIG_RTL8187=y
 CONFIG_RTL8187_LEDS=y
 CONFIG_RTL8192CU=y
@@ -32,6 +37,8 @@ CONFIG_RTLWIFI_USB=y
 CONFIG_RTL_CARDS=y
 CONFIG_RTL8XXXU=y
 CONFIG_RTL8XXXU_UNTESTED=y
+
+# Atheros
 CONFIG_ATH9K_HTC=y
 CONFIG_ATH9K_COMMON=y
 CONFIG_ATH9K_HW=y
@@ -42,6 +49,8 @@ CONFIG_CARL9170_LEDS=y
 CONFIG_CARL9170_WPC=y
 CONFIG_ATH6KL=y
 CONFIG_ATH6KL_USB=y
+
+# Ralink / Mediatek
 CONFIG_RT2X00=y
 CONFIG_RT2X00_LIB=y
 CONFIG_RT2X00_LIB_USB=y
@@ -59,58 +68,6 @@ CONFIG_RT2800USB_RT55XX=y
 CONFIG_RT2800USB_UNKNOWN=y
 CONFIG_RT2800_LIB=y
 CONFIG_MT7601U=y
+
+# ZyDAS
 CONFIG_ZD1211RW=y
-
-# --- USB serial (CH340 / CP210x / FT232 / PL2303) ---
-CONFIG_USB_SERIAL=y
-CONFIG_USB_SERIAL_CH341=y
-CONFIG_USB_SERIAL_CP210X=y
-CONFIG_USB_SERIAL_FTDI_SIO=y
-CONFIG_USB_SERIAL_PL2303=y
-CONFIG_USB_SERIAL_SIMPLE=y
-
-# --- CAN bus ---
-CONFIG_CAN=y
-CONFIG_CAN_RAW=y
-CONFIG_CAN_BCM=y
-CONFIG_CAN_GW=y
-CONFIG_CAN_VCAN=y
-CONFIG_CAN_SLCAN=y
-CONFIG_CAN_GS_USB=y
-CONFIG_CAN_KVASER_USB=y
-CONFIG_CAN_PEAK_USB=y
-CONFIG_CAN_USB_8DEV=y
-
-# --- SDR (HackRF / Airspy / RTL-SDR) ---
-CONFIG_MEDIA_USB_SUPPORT=y
-CONFIG_MEDIA_SDR_SUPPORT=y
-CONFIG_MEDIA_DIGITAL_TV_SUPPORT=y
-CONFIG_MEDIA_TUNER=y
-CONFIG_MEDIA_TUNER_MSI001=y
-CONFIG_DVB_CORE=y
-CONFIG_DVB_NET=y
-CONFIG_DVB_RTL2830=y
-CONFIG_DVB_RTL2832=y
-CONFIG_DVB_RTL2832_SDR=y
-CONFIG_DVB_SI2168=y
-CONFIG_USB_HACKRF=y
-CONFIG_USB_AIRSPY=y
-CONFIG_VIDEOBUF2_MEMOPS=y
-CONFIG_VIDEOBUF2_VMALLOC=y
-
-# --- NFS ---
-CONFIG_NFS_FS=y
-CONFIG_NFS_V2=y
-CONFIG_NFS_V3=y
-CONFIG_NFS_V4=y
-CONFIG_NFS_USE_KERNEL_DNS=y
-CONFIG_NFSD=y
-CONFIG_NFSD_V3=y
-CONFIG_NFSD_V4=y
-
-# --- Extra Bluetooth transports ---
-CONFIG_BT_HCIBTUSB=y
-CONFIG_BT_HCIUART_H4=y
-CONFIG_BT_HCIVHCI=y
-CONFIG_BT_RFCOMM=y
-CONFIG_BT_BNEP=y
