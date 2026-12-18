@@ -3,19 +3,19 @@
 #
 # v2 (2026-12-18): keep Wi-Fi monitor support only. Drop USB serial / ACM,
 # CAN, DVB/SDR, NFS, Bluetooth. Rationale:
-#   - stock LOS20 kernel already has CFG80211=y, CFG80211_WEXT=y,
-#     NL80211_TESTMODE=y, WIRELESS_EXT=y, WEXT_PRIV=y, so the built-in
-#     bcm43455 (fullmac) nexmon .so path needs nothing extra here.
-#   - CONFIG_USB_SERIAL* / USB_ACM / USB_F_SERIAL / USB_CONFIGFS_ACM add
-#     generic usb ttys that can steal or renumber the VIA cbp82d modem tty,
-#     matching "modem_power_on failed -> rdr_system_error 0x82000005".
+#   - stock LOS20 kernel already has cfg80211 WEXT, nl80211 testmode and
+#     WEXT_PRIV enabled, so the built-in bcm43455 (fullmac) nexmon .so path
+#     needs nothing extra here.
+#   - generic usbserial / ACM gadget functions add tty devices that can steal
+#     or renumber the VIA cbp82d modem tty, matching the observed
+#     "modem_power_on failed -> rdr_system_error 0x82000005" boot dialog.
 #   - DVB/media tuner/CAN/NFS/BT are unrelated to monitor mode and add
 #     ~200 config symbols and a lot of kernel image size.
 # Net effect: stay as close to the stock kernel as possible while keeping
 # external USB Wi-Fi adapters working.
 #
-# NOTE: external USB Wi-Fi adapters are softmac, so CONFIG_MAC80211 is
-# required for them; it is NOT used by the built-in bcm43455 adapter.
+# NOTE: external USB Wi-Fi adapters are softmac, so mac80211 (enabled below)
+# is required for them; it is NOT used by the built-in bcm43455 adapter.
 
 # --- mac80211 + external USB Wi-Fi adapters (built-in, no .ko install) ---
 CONFIG_MAC80211=y
